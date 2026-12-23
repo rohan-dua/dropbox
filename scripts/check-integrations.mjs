@@ -1,4 +1,5 @@
 import pg from "pg";
+import dns from "node:dns";
 
 const required = [
   "POSTGRES_DB_URL",
@@ -13,10 +14,38 @@ if (missing.length > 0) {
 }
 
 async function checkPostgres() {
-  const client = new pg.Client({ connectionString: process.env.POSTGRES_DB_URL });
-  await client.connect();
-  await client.query("SELECT 1");
-  await client.end();
+  const connectionUrl = new URL(process.env.POSTGRES_DB_URL);
+  const host = connectionUrl.hostname;
+  let addresses;
+
+  try {
+    addresses = await dns.promises.lookup(host, { family: 4 });
+  } catch (error) {
+    throw new Error(
+      `Postgres host "${host}" has no reachable IPv4 address from GitHub Actions. ` +
+        "Use a Supabase connection-pooler URL such as the Supabase IPv4 pooled connection string.",
+    );
+  }
+
+  const client = new pg.Client({
+    connectionString: process.env.POSTGRES_DB_URL,
+    lookup: (hostname, _options, callback) =>
+      callback(null, addresses.address, 4),
+    connectionTimeoutMillis: 10000,
+  });
+  try {
+    await client.connect();
+    await client.query("SELECT 1");
+  } catch (error) {
+    throw new Error(
+      `Postgres connection failed for "${host}". ` +
+        "For Supabase, configure POSTGRES_DB_URL with the IPv4 Supabase connection-pooler URL " +
+        "(transaction or session pooler), rather than the direct database host: " +
+        `${error.code || error.message}`,
+    );
+  } finally {
+    await client.end().catch(() => {});
+  }
   console.log("Postgres connection: OK");
 }
 
