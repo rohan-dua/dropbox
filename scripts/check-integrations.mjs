@@ -49,10 +49,29 @@ async function checkPostgres() {
 }
 
 async function checkSupabase() {
-  const baseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL.replace(/\/$/, "");
+  let baseUrl;
+  try {
+    baseUrl = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL);
+  } catch {
+    throw new Error(
+      "NEXT_PUBLIC_SUPABASE_URL is invalid. It must be a full HTTPS URL such as " +
+        "https://gahotwrizgrdawojycij.supabase.co",
+    );
+  }
+
+  if (baseUrl.protocol !== "https:" || !baseUrl.hostname.endsWith(".supabase.co")) {
+    throw new Error(
+      `NEXT_PUBLIC_SUPABASE_URL must use https://<project-ref>.supabase.co; received "${baseUrl.href}"`,
+    );
+  }
+
+  baseUrl.pathname = baseUrl.pathname
+    .replace(/\/(?:rest\/v1|auth\/v1)\/?$/, "")
+    .replace(/\/$/, "");
+  const normalizedBaseUrl = baseUrl.toString().replace(/\/$/, "");
   const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
-  const restResponse = await fetch(`${baseUrl}/rest/v1/`, {
+  const restResponse = await fetch(`${normalizedBaseUrl}/rest/v1/`, {
     headers: {
       apikey: publishableKey,
       Authorization: `Bearer ${publishableKey}`,
@@ -60,11 +79,13 @@ async function checkSupabase() {
   });
   if (!restResponse.ok) {
     throw new Error(
-      `Supabase REST API check failed: HTTP ${restResponse.status}`,
+      `Supabase REST API check failed: HTTP ${restResponse.status}. ` +
+        'Verify NEXT_PUBLIC_SUPABASE_URL is exactly "https://<project-ref>.supabase.co" ' +
+        "and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY is the project publishable key.",
     );
   }
 
-  const usersResponse = await fetch(`${baseUrl}/auth/v1/user`, {
+  const usersResponse = await fetch(`${normalizedBaseUrl}/auth/v1/user`, {
     headers: {
       apikey: publishableKey,
     },
