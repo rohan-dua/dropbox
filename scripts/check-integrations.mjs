@@ -77,11 +77,24 @@ async function checkSupabase() {
       Authorization: `Bearer ${publishableKey}`,
     },
   });
-  if (!restResponse.ok) {
+  if (![200, 401, 403].includes(restResponse.status)) {
     throw new Error(
       `Supabase REST API check failed: HTTP ${restResponse.status}. ` +
         'Verify NEXT_PUBLIC_SUPABASE_URL is exactly "https://<project-ref>.supabase.co" ' +
         "and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY is the project publishable key.",
+    );
+  }
+
+  const settingsResponse = await fetch(`${normalizedBaseUrl}/auth/v1/settings`, {
+    headers: {
+      apikey: publishableKey,
+      Authorization: `Bearer ${publishableKey}`,
+    },
+  });
+  if (settingsResponse.status !== 200) {
+    throw new Error(
+      `Supabase publishable-key check failed: HTTP ${settingsResponse.status}. ` +
+        "The key does not appear to match NEXT_PUBLIC_SUPABASE_URL.",
     );
   }
 
