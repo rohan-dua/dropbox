@@ -52,17 +52,22 @@ async function checkSupabase() {
   const baseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL.replace(/\/$/, "");
   const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
-  const healthResponse = await fetch(`${baseUrl}/auth/v1/health`, {
-    headers: { apikey: publishableKey },
+  const restResponse = await fetch(`${baseUrl}/rest/v1/`, {
+    headers: {
+      apikey: publishableKey,
+      Authorization: `Bearer ${publishableKey}`,
+    },
   });
-  if (!healthResponse.ok) {
+  if (!restResponse.ok) {
     throw new Error(
-      `Supabase Auth health check failed: HTTP ${healthResponse.status}`,
+      `Supabase REST API check failed: HTTP ${restResponse.status}`,
     );
   }
 
   const usersResponse = await fetch(`${baseUrl}/auth/v1/user`, {
-    headers: { apikey: publishableKey },
+    headers: {
+      apikey: publishableKey,
+    },
   });
   if (usersResponse.status !== 401 && usersResponse.status !== 403) {
     throw new Error(
