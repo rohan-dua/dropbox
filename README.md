@@ -25,6 +25,11 @@ Run the database migration:
 npm run db:migrate
 ```
 
+The migration command loads `.env.local`, applies each file once, and records
+it in `public.schema_migrations`. Re-running the command does not reapply
+existing migrations. Never edit an applied SQL file; add the next numbered
+migration instead.
+
 The initial MVP allows individual files up to 20MB and 100MB of storage per
 user. The R2 bucket must be private.
 

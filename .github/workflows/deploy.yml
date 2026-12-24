@@ -47,6 +47,12 @@ jobs:
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
         run: npm run check:integrations
 
+      - name: Apply database migrations
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          POSTGRES_DB_URL: ${{ secrets.POSTGRES_DB_URL }}
+        run: npm run db:migrate
+
       - name: Build site
         run: npm run build
 
