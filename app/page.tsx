@@ -14,6 +14,10 @@ export default function Home() {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const [files, setFiles] = useState<FileRow[]>([]);
+  const [sharedFiles, setSharedFiles] = useState<FileRow[]>([]);
+  const [storageUsed, setStorageUsed] = useState(0);
+  const [storageRemaining, setStorageRemaining] = useState(100 * 1024 * 1024);
+  const [storageLimit, setStorageLimit] = useState(100 * 1024 * 1024);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -26,6 +30,10 @@ export default function Home() {
     }
     const data = await response.json();
     setFiles(data.files || []);
+    setSharedFiles(data.sharedFiles || []);
+    setStorageUsed(Number(data.storageUsed || 0));
+    setStorageRemaining(Number(data.storageRemaining || 0));
+    setStorageLimit(Number(data.storageLimit || 100 * 1024 * 1024));
   }
 
   useEffect(() => {
@@ -93,6 +101,34 @@ export default function Home() {
     await loadFiles();
   }
 
+  async function shareFile(file: FileRow) {
+    const input = window.prompt(
+      "Enter recipient email addresses, separated by commas:",
+    );
+    if (!input) return;
+
+    const emails = input
+      .split(",")
+      .map((email) => email.trim())
+      .filter(Boolean);
+    const response = await fetch(`/api/files/${file.id}/share`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ emails }),
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      setMessage(data.error || "Sharing failed");
+      return;
+    }
+
+    setMessage(
+      data.missingEmails?.length
+        ? `Shared with ${data.sharedWith} recipient(s). Missing: ${data.missingEmails.join(", ")}`
+        : `Shared with ${data.sharedWith} recipient(s).`,
+    );
+  }
+
   async function signOut() {
     await createClient().auth.signOut();
     router.replace("/login");
@@ -111,6 +147,23 @@ export default function Home() {
         <button className="secondary" onClick={signOut}>Sign out</button>
       </header>
       <section className="card">
+        <div className="storage-meter" aria-label="Storage usage">
+          <div>
+            <strong>{formatBytes(storageUsed)} used</strong>
+            <span>{formatBytes(storageRemaining)} remaining</span>
+          </div>
+          <div className="storage-track">
+            <div
+              className="storage-fill"
+              style={{
+                width: `${Math.min(
+                  (storageUsed / Math.max(storageLimit, 1)) * 100,
+                  100,
+                )}%`,
+              }}
+            />
+          </div>
+        </div>
         <div className="card-heading">
           <div>
             <p className="eyebrow">My files</p>
@@ -152,10 +205,33 @@ export default function Home() {
                   <span>{formatBytes(Number(file.size_bytes))}</span>
                 </div>
                 <button className="secondary" onClick={() => void downloadFile(file)}>Download</button>
+                <button className="secondary" onClick={() => void shareFile(file)}>Share</button>
                 <button className="danger" onClick={() => void deleteFile(file)}>Delete</button>
               </div>
             ))}
           </div>
+        )}
+        {sharedFiles.length > 0 && (
+          <>
+            <h2 className="shared-heading">Shared with me</h2>
+            <div className="file-list">
+              {sharedFiles.map((file) => (
+                <div className="file-row" key={file.id}>
+                  <div className="file-icon" aria-hidden="true">D</div>
+                  <div className="file-details">
+                    <strong>{file.name}</strong>
+                    <span>{formatBytes(Number(file.size_bytes))}</span>
+                  </div>
+                  <button
+                    className="secondary"
+                    onClick={() => void downloadFile(file)}
+                  >
+                    Download
+                  </button>
+                </div>
+              ))}
+            </div>
+          </>
         )}
       </section>
     </main>

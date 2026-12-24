@@ -33,6 +33,9 @@ migration instead.
 The initial MVP allows individual files up to 20MB and 100MB of storage per
 user. The R2 bucket must be private.
 
+The application also stops new registrations after 100 users. The limit is
+enforced by the `handle_new_auth_user` database trigger, not only by the UI.
+
 ## Production build
 
 ```bash
